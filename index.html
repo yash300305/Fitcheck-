@@ -1,0 +1,87 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FITCHECK</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1A1426"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1A1426;--card:#251C35;--line:#3B2F52;--ink:#EEE8F4;--dim:#A59BB8;--hot:#FF7A1A;--ice:#9AE6FF;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#EFE9F5;--card:#FFF;--line:#D8CCE6;--ink:#1A1426;--dim:#5E5470;--hot:#D45400;--ice:#0A7EA0;color-scheme:light}}
+:root[data-theme="dark"]{--bg:#1A1426;--card:#251C35;--line:#3B2F52;--ink:#EEE8F4;--dim:#A59BB8;--hot:#FF7A1A;--ice:#9AE6FF;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Space Grotesk",system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:20px}
+h1{font:clamp(64px,14vw,160px)/.85 Anton,Impact,sans-serif;margin:8px 0 16px;-webkit-text-stroke:2px var(--hot);color:transparent}
+h2{font:32px Anton,Impact,sans-serif;margin:32px 0 12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{border:2px solid var(--line);background:none;color:var(--ink);padding:8px 14px;border-radius:999px;font:inherit;cursor:pointer}
+.chip[aria-pressed=true]{border-color:var(--hot);background:var(--hot);color:#1A1426}
+input,select{font:inherit;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:9px;max-width:100%}
+.go{font:28px Anton,Impact,sans-serif;background:var(--hot);color:#1A1426;border:0;padding:12px 28px;border-radius:4px;cursor:pointer;transform:skew(-6deg)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ice);outline-offset:2px}
+#board{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:16px}
+.slot{background:var(--card);border:2px solid var(--line);border-radius:6px;overflow:hidden;cursor:pointer;padding:0;color:var(--ink);font:inherit;text-align:left;width:100%}
+.slot img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:var(--line)}
+.slot span{display:block;padding:6px 10px;font-size:14px}.slot small{color:var(--dim)}
+#why{font-size:18px;max-width:70ch;color:var(--dim)}#fitname{font:44px/1 Anton,Impact,sans-serif;color:var(--ice);margin:20px 0 4px}
+form{background:var(--card);border:2px dashed var(--line);border-radius:12px;padding:16px;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+label{font-size:13px;color:var(--dim);display:grid;gap:4px}
+.del{background:none;border:0;color:var(--hot);cursor:pointer;font:inherit;padding:4px 10px}
+#msg{color:var(--hot);min-height:1.5em}
+</style></head><body><main>
+<div class="row" style="justify-content:space-between"><span id="who" style="color:var(--dim)"></span><span class="row"><button class="chip" id="auth">Sign in with Google</button><button class="chip" id="keyBtn">AI key</button></span></div>
+<h1>FITCHECK</h1>
+<div class="row" id="vibes"></div>
+<div class="row" style="margin-top:12px"><input id="occ" placeholder="Where you headed? College, date, gig…" style="flex:1;min-width:220px"><button class="go" id="go">Style me</button></div>
+<input id="about" maxlength="160" placeholder="About you: age, gender, build, taste (optional, helps styling)" style="width:100%;margin-top:10px">
+<p id="msg" role="status"></p>
+<div id="fit" hidden><div id="fitname"></div><p id="why"></p><div id="board"></div><p style="color:var(--dim);font-size:13px">Tap a piece to see its back.</p></div>
+<div class="row" style="justify-content:space-between"><h2>Your closet</h2><button class="chip" id="scan" type="button">Scan older pieces</button></div>
+<form id="add">
+<label>Name<input name="name" required placeholder="Black cargo pants"></label>
+<label>Type<select name="cat"><option>Top</option><option>Bottom</option><option>Outerwear</option><option>Shoes</option><option>Accessory</option></select></label>
+<label>Front photo<input name="front" type="file" accept="image/*" required></label>
+<label>Back photo<input name="back" type="file" accept="image/*"></label>
+<button class="go" style="font-size:20px">Add to closet</button></form>
+<div id="closet" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:14px"></div>
+</main><script type="module">
+// 1) Paste your Firebase web config here (Project settings → Your apps → Web)
+const FIREBASE_CONFIG = { apiKey:"AIzaSyDUqiw2Ny9c6yr0hz7zLvaKVW1qC3-X9lg", authDomain:"fitcheck-f8f66.firebaseapp.com", projectId:"fitcheck-f8f66", appId:"1:979553039129:web:a7a48270d3efc11d0d0b88" };
+const GEMINI_MODEL = "gemini-2.5-flash";
+const V="https://www.gstatic.com/firebasejs/10.12.2/";
+const VIBES=["Streetwear","Alt boy","Hip-hop","Techwear","Grunge","Y2K","Skater"];
+let items=[],vibe="Streetwear",fs=null,colRef=null,unsub=null;const $=s=>document.querySelector(s);
+const msg=t=>$("#msg").textContent=t;
+const local={load(){try{items=JSON.parse(localStorage.getItem("fc-items")||"[]")}catch{items=[]}},save(){try{localStorage.setItem("fc-items",JSON.stringify(items,(k,v)=>k==="_pb"?undefined:v))}catch{msg("This device is out of space. Sign in to save to the cloud.")}}};
+VIBES.forEach(v=>{const b=document.createElement("button");b.className="chip vibe";b.textContent=v;b.setAttribute("aria-pressed",v===vibe);b.onclick=()=>{vibe=v;document.querySelectorAll(".vibe").forEach(c=>c.setAttribute("aria-pressed",c===b))};$("#vibes").append(b)});
+function shrink(f){return new Promise(r=>{if(!f||!f.size)return r("");const i=new Image();i.onload=()=>{const k=Math.min(1,420/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);r(c.toDataURL("image/jpeg",.72))};i.onerror=()=>r("");i.src=URL.createObjectURL(f)})}
+async function del(it){if(colRef){const {doc,deleteDoc}=fs;await deleteDoc(doc(colRef,it.id))}else{items=items.filter(x=>x.id!==it.id);local.save();render()}}
+function card(it,d){const b=document.createElement("button");b.className="slot";b.type="button";const im=document.createElement("img");im.src=it.front;im.alt=it.name;const s=document.createElement("span");s.textContent=it.name+" ";const sm=document.createElement("small");sm.textContent=it.cat;s.append(sm);b.append(im,s);let f=1;b.onclick=async()=>{if(!it.back&&!it._pb)it._pb=await plainBack(it.front,it.hex);f=!f;im.src=f?it.front:(it.back||it._pb)};if(!d)return b;const w=document.createElement("div"),x=document.createElement("button");x.className="del";x.textContent="Remove";x.onclick=()=>del(it);w.append(b,x);return w}
+function render(){const c=$("#closet");c.replaceChildren(...items.map(i=>card(i,1)));if(!items.length){const p=document.createElement("p");p.style.color="var(--dim)";p.textContent="Empty closet. Add your first piece above.";c.append(p)}}
+function dhash(u){return new Promise(r=>{const i=new Image();i.onload=()=>{const c=document.createElement("canvas");c.width=9;c.height=8;const x=c.getContext("2d");x.drawImage(i,0,0,9,8);const d=x.getImageData(0,0,9,8).data,g=k=>d[k]*.3+d[k+1]*.59+d[k+2]*.11;let b="";for(let y=0;y<8;y++)for(let z=0;z<8;z++){const k=(y*9+z)*4;b+=g(k)>g(k+4)?1:0}r(b)};i.onerror=()=>r("");i.src=u})}
+async function findDup(h){if(!h)return null;for(const i of items){if(!i.hash)i.hash=await dhash(i.front);let n=0;for(let k=0;k<64;k++)if(i.hash[k]!==h[k])n++;if(n<=5)return i}return null}
+$("#add").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);msg("Saving…");const t=Date.now(),it={name:String(f.get("name")).slice(0,60),cat:f.get("cat"),front:await shrink(f.get("front")),back:await shrink(f.get("back")),t};if(!it.front)return msg("That front photo didn’t load. Try another image.");it.hash=await dhash(it.front);const dup=await findDup(it.hash);if(dup)return msg(`Already registered: this looks like “${dup.name}” (${dup.cat}). Not added again.`);msg("Reading the piece…");try{Object.assign(it,await tag(it))}catch(x){}const id="i"+t;
+try{if(colRef){const {doc,setDoc}=fs;await setDoc(doc(colRef,id),it)}else{items.push({id,...it});local.save();render()}e.target.reset();msg("Added.")}catch(x){msg("Couldn’t save that piece. Try a smaller photo.")}};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function localFit(){const by=c=>items.filter(i=>i.cat===c),out=[pick(by("Top")),pick(by("Bottom")),Math.random()<.6?pick(by("Outerwear")):null,pick(by("Shoes"))];by("Accessory").sort(()=>Math.random()-.5).slice(0,2).forEach(a=>out.push(a));return{name:vibe+" mode",why:"Shuffled from your closet. Add a Gemini key for real styling.",ids:out.filter(Boolean).map(i=>i.id)}}
+$("#keyBtn").onclick=()=>{const k=prompt("Paste your Gemini API key (stays on this device only). Leave empty to remove.",localStorage.getItem("fc-key")||"");if(k!==null){k.trim()?localStorage.setItem("fc-key",k.trim()):localStorage.removeItem("fc-key")}};
+function plainBack(u,hx){return new Promise(r=>{const i=new Image();i.onload=()=>{const s=document.createElement("canvas");s.width=30;s.height=40;const x=s.getContext("2d");x.drawImage(i,0,0,30,40);const d=x.getImageData(9,12,12,16).data;let R=0,G=0,B=0,n=d.length/4;for(let k=0;k<d.length;k+=4){R+=d[k];G+=d[k+1];B+=d[k+2]}R=R/n|0;G=G/n|0;B=B/n|0;if(hx){R=parseInt(hx.slice(1,3),16);G=parseInt(hx.slice(3,5),16);B=parseInt(hx.slice(5,7),16)}const c=document.createElement("canvas");c.width=300;c.height=400;const y=c.getContext("2d");y.fillStyle=`rgb(${R},${G},${B})`;y.fillRect(0,0,300,400);y.fillStyle=(R*.3+G*.59+B*.11)>140?"#1A1426":"#EEE8F4";y.font="600 20px 'Space Grotesk',sans-serif";y.textAlign="center";y.fillText("PLAIN BACK",150,205);r(c.toDataURL("image/png"))};i.onerror=()=>r(u);i.src=u})}
+async function gem(parts){const key=localStorage.getItem("fc-key");if(!key)return null;const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(key)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:"application/json"}})});if(!r.ok)throw new Error(r.status);const j=await r.json();return JSON.parse(j.candidates[0].content.parts[0].text.replace(/```json|```/g,""))}
+const img=u=>({inline_data:{mime_type:"image/jpeg",data:u.split(",")[1]}});
+async function tag(it){const parts=[{text:`These photos show ONE clothing item or accessory (${it.cat}, owner calls it "${it.name}") lying on a tan leather bean bag. Ignore the bean bag completely. Identify the item as precisely as a retailer listing: type, exact colour name, fabric, fit or cut, prints, graphics, text or logos, brand if visible, and what the back looks like. Also give the main fabric colour as hex. Reply ONLY JSON: {"desc":"one dense sentence","hex":"#RRGGBB"}`},img(it.front)];if(it.back)parts.push(img(it.back));const j=await gem(parts);if(!j)return {};return {desc:String(j.desc||"").slice(0,300),hex:/^#[0-9a-f]{6}$/i.test(j.hex||"")?j.hex:""}}
+async function aiFit(){const list=items.slice(-14);
+const p=`You are a sharp streetwear and alt stylist. Build ONE standout, head-turning outfit for ${($("#about").value||"").trim()||"a style-savvy person"}. Vibe: ${vibe}. Occasion: ${$("#occ").value||"everyday"}. Items (id | type | name | details), front photos attached in the same order:\n${list.map(i=>i.id+" | "+i.cat+" | "+i.name+(i.desc?" | "+i.desc:"")+(i.back?"":" | back: plain, same colour as front")).join("\n")}\nPick one Top, one Bottom, one Shoes if any, optional Outerwear, 0-3 Accessories. Think colour harmony, silhouette, layering. Photos were shot on a tan leather bean bag; ignore it, it is not clothing. Reply ONLY JSON: {"name":"short punchy fit name","why":"2 sentences: why it works and how to wear it","ids":["..."]}`;
+return gem([{text:p},...list.map(i=>img(i.front))])}
+$("#go").onclick=async()=>{if(!items.some(i=>i.cat==="Top")||!items.some(i=>i.cat==="Bottom"))return msg("Add at least one top and one bottom first.");msg("Styling your fit…");let fit=null;try{fit=await aiFit()}catch(x){msg("AI styling failed ("+x.message+"). Showing a shuffle instead.")}
+if(!fit||!Array.isArray(fit.ids))fit=localFit();else msg("");
+const chosen=fit.ids.map(id=>items.find(i=>i.id===id)).filter(Boolean);$("#fitname").textContent=fit.name||"Fit of the day";$("#why").textContent=fit.why||"";$("#board").replaceChildren(...chosen.map(i=>card(i)));$("#fit").hidden=false;$("#fit").scrollIntoView({behavior:"smooth"})};
+try{$("#about").value=localStorage.getItem("fc-about")||""}catch(x){}$("#about").oninput=e=>{try{localStorage.setItem("fc-about",e.target.value)}catch(x){}};
+$("#scan").onclick=async()=>{if(!localStorage.getItem("fc-key"))return msg("Add your Gemini key first (AI key button).");const todo=items.filter(i=>!i.desc);if(!todo.length)return msg("Every piece is already scanned.");let n=0;for(const it of todo){msg(`Scanning ${++n} of ${todo.length}…`);try{Object.assign(it,await tag(it));delete it._pb;const {id,_pb,...d}=it;if(colRef)await fs.setDoc(fs.doc(colRef,id),d);else local.save()}catch(x){}}msg("Scan done.");render()};
+local.load();render();
+if(!FIREBASE_CONFIG.apiKey){$("#auth").hidden=true;$("#who").textContent="Saved on this device only";}
+else{const {initializeApp}=await import(V+"firebase-app.js");const A=await import(V+"firebase-auth.js");fs=await import(V+"firebase-firestore.js");
+const app=initializeApp(FIREBASE_CONFIG),auth=A.getAuth(app),db=fs.initializeFirestore(app,{localCache:fs.persistentLocalCache()});
+$("#auth").onclick=()=>auth.currentUser?A.signOut(auth):A.signInWithPopup(auth,new A.GoogleAuthProvider()).catch(e=>msg("Sign-in failed: "+e.code));
+A.onAuthStateChanged(auth,u=>{unsub&&unsub();unsub=null;if(!u){colRef=null;$("#auth").textContent="Sign in with Google";$("#who").textContent="Not signed in: saving on this device only";local.load();render();return}
+$("#auth").textContent="Sign out";$("#who").textContent=u.displayName||u.email;colRef=fs.collection(db,"users",u.uid,"items");
+unsub=fs.onSnapshot(colRef,s=>{items=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.t-b.t);render()},()=>msg("Couldn’t load your closet. Check your Firestore rules."))})}
+</script></body></html>
